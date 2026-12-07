@@ -1,0 +1,8 @@
+{
+  "_说明": "复制为 config.json 后改成自己的偏好；config.json 不入库。留空的项不会替你做决定。",
+  "cities": [],
+  "keywords": [],
+  "targetDirections": [],
+  "minPay": 0,
+  "dropOffFamily": true
+}

@@ -1,0 +1,25 @@
+# 本地数据与隐私（不要提交）
+data/
+profile/
+archive/
+*.log
+*.log.*
+
+# 个人配置（采集城市、关键词、方向偏好）
+mcp-jobs/workfinder/config.json
+
+# 依赖与构建产物
+node_modules/
+dist/
+tools/
+
+# 环境变量
+.env
+.env.local
+.env.*.local
+
+# 编辑器与系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

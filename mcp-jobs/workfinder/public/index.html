@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WorkFinder</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233355e8'/%3E%3Ctext x='16' y='22' font-size='16' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EW%3C/text%3E%3C/svg%3E">
+<style>
+  :root{--ink:#15171c;--muted:#71767f;--line:#e7eaef;--bg:#f5f6f8;--card:#fff;--accent:#3355e8;--warm:#dd4b0d}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line)}
+  .bar{max-width:1320px;margin:0 auto;padding:0 22px;height:56px;display:flex;align-items:center;gap:16px}
+  .brand{font-size:15px;font-weight:700;white-space:nowrap}
+  .brand em{font-style:normal;color:var(--accent)}
+  .search{flex:1;max-width:380px;margin-left:auto}
+  .search input{width:100%;border:1px solid var(--line);border-radius:9px;padding:8px 12px;
+    font-size:13px;font-family:inherit;outline:none}
+  .search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(51,85,232,.08)}
+  .pill{font-size:12px;color:var(--muted);white-space:nowrap}
+  main{max-width:1320px;margin:0 auto;padding:18px 22px 60px;display:grid;
+    grid-template-columns:268px minmax(0,1fr);gap:20px;align-items:start}
+  aside{position:sticky;top:74px;display:flex;flex-direction:column;gap:12px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 14px}
+  .panel h4{margin:0 0 9px;font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.4px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 10px;
+    font-size:12.5px;cursor:pointer;font-family:inherit;transition:.15s}
+  .chip:hover{border-color:#c8cedb}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+  .field label{font-size:12px;color:var(--muted)}
+  .field input,.field textarea{border:1px solid var(--line);border-radius:8px;padding:7px 9px;
+    font-size:12.5px;font-family:inherit;outline:none;resize:vertical}
+  .field input:focus,.field textarea:focus{border-color:var(--accent)}
+  .btn{width:100%;border:0;background:var(--accent);color:#fff;border-radius:8px;padding:8px;
+    font-size:13px;font-family:inherit;cursor:pointer;font-weight:500}
+  .btn:disabled{background:#b9c2dd;cursor:not-allowed}
+  .log{margin-top:8px;font-size:11.5px;color:var(--muted);line-height:1.7;max-height:108px;overflow:auto;
+    font-family:ui-monospace,Consolas,monospace}
+  .toolbar{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .toolbar select{border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12.5px;
+    font-family:inherit;background:#fff;outline:none}
+  .sp{margin-left:auto}
+  .list{display:flex;flex-direction:column;gap:9px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 16px;
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;transition:.15s}
+  .card:hover{border-color:#d2d8e5;box-shadow:0 4px 14px rgba(20,25,40,.05)}
+  .t1{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .t1 h3{margin:0;font-size:15px;font-weight:600}
+  .pay{color:var(--warm);font-weight:600;white-space:nowrap}
+  .t2{margin-top:2px;font-size:12.5px;color:var(--muted)}
+  .t3{margin-top:7px;display:flex;flex-wrap:wrap;gap:5px}
+  .tag{background:#f4f6f9;color:#4b5158;border-radius:6px;padding:2px 8px;font-size:11.5px;white-space:nowrap}
+  .tag.src{background:#eef2fe;color:#3355e8}
+  .tag.easy{background:#e8f7ee;color:#1c7c47}
+  .tag.hard{background:#fdecec;color:#c92a2a}
+  .badge{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .badge.strong{background:#fff1ea;color:#d9480f}
+  .badge.try{background:#eef2fe;color:#3355e8}
+  .badge.no{background:#f2f3f5;color:#868e96}
+  .badge.raw{background:#f7f8fa;color:#a0a6b0;font-weight:400}
+  .ai{margin-top:8px;font-size:12.5px;color:#5b626d;background:#fafbfd;border-left:2px solid #d8e0f5;
+    padding:6px 10px;border-radius:0 6px 6px 0;line-height:1.75}
+  .ai .note{color:#8a6d3b}
+  .act{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+  .go{border:1px solid var(--line);border-radius:8px;padding:6px 13px;font-size:12.5px;color:var(--accent);
+    text-decoration:none;white-space:nowrap}
+  .go:hover{background:#f4f7ff;border-color:#c3d0ff}
+  .go.app{border-color:#cfe6d8;color:#1c7c47;background:#f6fbf8}
+  .badge.app{background:#eef8f1;color:#1c7c47}
+  .applist{display:flex;flex-direction:column;gap:9px}
+  .approw{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .approw .t1 h3{font-size:13.5px}
+  .approw .meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .approw .st{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+  .approw .st .chip{padding:2px 8px;font-size:11.5px}
+  .approw .note{font-size:12px;color:#5b626d;margin-top:6px;background:#fafbfd;border-left:2px solid #d8e0f5;
+    padding:4px 8px;border-radius:0 6px 6px 0;white-space:pre-wrap}
+  .approw .ops{display:flex;gap:10px;margin-top:6px}
+  .approw .ops a,.approw .ops button{border:0;background:none;color:var(--muted);font-size:11.5px;cursor:pointer;
+    font-family:inherit;padding:0;text-decoration:none}
+  .approw .ops a:hover,.approw .ops button:hover{color:var(--accent)}
+  .appsum{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+  .appsum b{color:var(--ink);font-weight:600}
+  .empty{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:44px;text-align:center;color:var(--muted)}
+  .hidden{display:none!important}
+  .aibtn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;font-size:12.5px;
+    cursor:pointer;color:var(--accent);font-family:inherit;white-space:nowrap}
+  .aibtn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:392px;max-width:92vw;background:#fff;z-index:40;
+    border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(20,25,40,.08);display:flex;flex-direction:column;
+    transform:translateX(102%);transition:transform .22s ease}
+  .drawer.open{transform:translateX(0)}
+  .dhead{height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);flex:0 0 auto}
+  .dhead strong{font-size:14px}
+  .dhead .pill{margin-left:auto}
+  .dclose{border:0;background:#f4f6f9;border-radius:7px;width:26px;height:26px;font-size:15px;cursor:pointer;color:var(--muted)}
+  .dbody{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+  /* ===== AI 助手（重设计） ===== */
+  #drawer{width:460px}
+  .ai-headbtn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 9px;font-size:12px;
+    color:var(--muted);cursor:pointer;font-family:inherit;white-space:nowrap}
+  .ai-headbtn:hover{color:var(--accent);border-color:#c3d0ff}
+  .dbody.ai{padding:0;gap:0;overflow:hidden}
+  .ai-files{flex:0 0 auto;border-bottom:1px solid var(--line);padding:10px 14px;background:#fbfcfe}
+  .ai-files .fl{display:flex;align-items:center;gap:8px;margin-bottom:9px;font-size:12px;color:var(--muted)}
+  .ai-files .fl b{color:var(--ink);font-weight:600}
+  .fchips{display:flex;flex-wrap:wrap;gap:6px}
+  .fchip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;
+    padding:3px 6px 3px 9px;font-size:12px;max-width:100%}
+  .fchip .k{font-size:10px;padding:0 4px;border-radius:4px;background:#eef2fe;color:#3355e8;flex:0 0 auto}
+  .fchip .n{max-width:148px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+  .fchip .n:hover{color:var(--accent);text-decoration:underline}
+  .fchip .x{border:0;background:none;color:#b6bcc7;cursor:pointer;font-size:13px;line-height:1;padding:0 2px}
+  .fchip .x:hover{color:#d9480f}
+  .fchip.busy{opacity:.6}
+  .fadd{display:inline-flex;align-items:center;gap:4px;border:1px dashed #c9d2e4;background:#fff;color:var(--accent);
+    border-radius:999px;padding:4px 11px;font-size:12px;cursor:pointer;font-family:inherit;margin-left:auto}
+  .fadd:hover{background:#eef2fe;border-color:var(--accent)}
+  .ai-chat{flex:1;overflow:auto;padding:16px 14px 10px;display:flex;flex-direction:column;gap:10px}
+  .ai-hero{text-align:center;color:var(--muted);padding:16px 6px 4px}
+  .ai-hero h5{margin:0 0 7px;font-size:14.5px;color:var(--ink);font-weight:600}
+  .ai-hero p{margin:0;font-size:12.5px;line-height:1.85}
+  .qs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:14px}
+  .q{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;color:#444a54;
+    cursor:pointer;font-family:inherit}
+  .q:hover{border-color:var(--accent);color:var(--accent)}
+  .mrow{display:flex;gap:8px;align-items:flex-start}
+  .mrow.me{flex-direction:row-reverse}
+  .ava{width:26px;height:26px;border-radius:8px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:700;color:#fff;background:#9aa3b2}
+  .mrow.ai .ava{background:var(--accent)}
+  .bubble{max-width:calc(100% - 38px);border-radius:12px;padding:9px 12px;font-size:13px;line-height:1.8;
+    word-break:break-word}
+  .mrow.ai .bubble{background:#fff;border:1px solid var(--line);border-top-left-radius:4px}
+  .mrow.me .bubble{background:#eef2fe;border-top-right-radius:4px}
+  .bubble p{margin:0 0 6px}
+  .bubble p:last-child{margin-bottom:0}
+  .bubble ul,.bubble ol{margin:4px 0 6px;padding-left:18px}
+  .bubble li{margin:2px 0}
+  .bubble code{background:#f2f4f8;border-radius:4px;padding:1px 5px;font-size:12px;font-family:ui-monospace,Consolas,monospace}
+  .bubble .meta{display:block;margin-top:6px;font-size:11px;color:#a0a6b0}
+  .plan{margin-top:9px;border:1px solid #d8e0f5;background:#f7f9ff;border-radius:10px;padding:10px 12px}
+  .plan .pt{font-size:12px;font-weight:600;color:var(--accent);margin-bottom:6px}
+  .plan .prow{font-size:12.5px;color:#3c434e;margin:3px 0;line-height:1.75}
+  .plan .prow b{font-weight:600;color:#14171d}
+  .plan .pops{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+  .pbtn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 11px;font-size:12.5px;cursor:pointer;
+    font-family:inherit;color:#3c434e}
+  .pbtn:hover{border-color:#c3d0ff;color:var(--accent)}
+  .pbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .pbtn:disabled{opacity:.6;cursor:not-allowed}
+  .typing{display:inline-flex;gap:3px;align-items:center;height:14px}
+  .typing i{width:5px;height:5px;border-radius:50%;background:#a9b2c4;animation:bl 1.1s infinite}
+  .typing i:nth-child(2){animation-delay:.18s}
+  .typing i:nth-child(3){animation-delay:.36s}
+  @keyframes bl{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
+  .ai-compose{flex:0 0 auto;border-top:1px solid var(--line);padding:10px 12px 11px;background:#fff}
+  .ai-input{display:flex;align-items:flex-end;gap:8px;border:1px solid var(--line);border-radius:12px;
+    padding:6px 6px 6px 10px;background:#fff}
+  .ai-input:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(51,85,232,.08)}
+  .ai-input textarea{flex:1;border:0;outline:none;resize:none;font-size:13px;line-height:1.6;font-family:inherit;
+    max-height:120px;min-height:22px;padding:4px 0;background:transparent}
+  .ai-tools{display:flex;align-items:center;gap:6px}
+  .iconbtn{border:0;background:#f4f6f9;border-radius:8px;width:30px;height:30px;cursor:pointer;color:#6b7280;
+    font-size:15px;display:flex;align-items:center;justify-content:center;font-family:inherit}
+  .iconbtn:hover{background:#eef2fe;color:var(--accent)}
+  .sendbtn{border:0;background:var(--accent);color:#fff;border-radius:8px;height:30px;padding:0 14px;font-size:12.5px;
+    font-family:inherit;cursor:pointer}
+  .sendbtn:disabled{background:#b9c2dd;cursor:not-allowed}
+  .ai-hint{margin-top:6px;font-size:11px;color:#a0a6b0}
+  #modelHint{cursor:pointer}
+  #modelHint:hover{color:var(--accent)}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#15171c;color:#fff;border-radius:9px;
+    padding:8px 14px;font-size:12.5px;z-index:90;opacity:0;transition:.2s;pointer-events:none;max-width:80vw}
+  .toast.show{opacity:.94}
+  .toast-act{margin-left:10px;border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:6px;
+    padding:3px 9px;font-size:12px;cursor:pointer;font-family:inherit;pointer-events:auto}
+  .toast-act:hover{background:rgba(255,255,255,.28)}
+  .toast{display:inline-flex;align-items:center}
+
+  /* ===== 模型面板 ===== */
+  #modelDrawer{width:430px}
+  .mtip{font-size:12px;color:var(--muted);line-height:1.7}
+  .mlist{display:flex;flex-direction:column;gap:10px}
+  .mc{border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff}
+  .mc.on{border-color:#c3d0ff;box-shadow:0 0 0 3px rgba(51,85,232,.06)}
+  .mc.off{background:#fbfcfd;opacity:.86}
+  .mhead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .mhead b{font-size:13px}
+  .mstate{font-size:11px;padding:1px 7px;border-radius:999px;background:#eef7ee;color:#2f7d32;white-space:nowrap}
+  .mstate.cool{background:#fff4e5;color:#a35b00}
+  .mstate.off{background:#f2f4f8;color:#8a93a3}
+  .mstate.cur{background:#eef2fe;color:var(--accent)}
+  .mline{font-size:12px;color:#5d6472;line-height:1.7;overflow-wrap:anywhere}
+  .mline code{background:#f2f4f8;border-radius:4px;padding:1px 5px;font-size:11.5px;font-family:ui-monospace,Consolas,monospace}
+  .mline .d{color:#a0a6b0}
+  .mact{display:flex;gap:8px;margin-top:9px;align-items:center;flex-wrap:wrap}
+  .mbtn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 11px;font-size:12px;
+    cursor:pointer;font-family:inherit;color:#3c434e}
+  .mbtn:hover{border-color:#c3d0ff;color:var(--accent)}
+  .mbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mbtn:disabled{opacity:.55;cursor:not-allowed;background:#f7f8fb;color:#8a93a3;border-color:var(--line)}
+  .mkey{font-size:11px;color:#a0a6b0}
+  .mnote{font-size:11px;color:#a0a6b0;line-height:1.7;border-top:1px dashed var(--line);padding-top:10px}
+
+  @media(max-width:880px){
+    main{grid-template-columns:1fr;padding:14px}
+    aside{position:static}
+    .card{grid-template-columns:1fr}
+    .act{justify-content:flex-end}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">Work<em>Finder</em></div>
+    <div class="search"><input id="q" type="search" placeholder="搜岗位 / 公司 / 技能标签"></div>
+    <span class="pill" id="pill">加载中…</span>
+    <button class="aibtn" id="appsToggle">投递台账 <span id="appsCount">0</span></button>
+    <button class="aibtn" id="modelToggle">模型</button>
+    <button class="aibtn" id="aiToggle">AI 助手</button>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <div class="panel">
+      <h4>采集</h4>
+      <div class="field">
+        <label for="cities">城市（逗号分隔）</label>
+        <input id="cities" placeholder="如：深圳,东莞">
+      </div>
+      <div class="field">
+        <label for="keywords">关键词（逗号分隔）</label>
+        <textarea id="keywords" rows="2" placeholder="如：Java开发,数据分析,产品经理"></textarea>
+      </div>
+      <button class="btn" id="scanBtn">开始采集</button>
+      <div class="log" id="log"></div>
+    </div>
+
+    <div class="panel">
+      <h4>判定（AI）</h4>
+      <div class="chips" id="f-verdict">
+        <button class="chip" data-k="verdict" data-v="强推">强推</button>
+        <button class="chip" data-k="verdict" data-v="可试">可试</button>
+        <button class="chip" data-k="verdict" data-v="别投">别投</button>
+        <button class="chip" data-k="verdict" data-v="未判">未判</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h4>城市</h4>
+      <div class="chips" id="f-city"></div>
+    </div>
+
+    <div class="panel">
+      <h4>来源</h4>
+      <div class="chips" id="f-src"></div>
+    </div>
+
+    <div class="panel">
+      <h4>经验门槛</h4>
+      <div class="chips" id="f-exp">
+        <button class="chip" data-k="exp" data-v="easy">够得着</button>
+        <button class="chip" data-k="exp" data-v="mid">1-3年</button>
+        <button class="chip" data-k="exp" data-v="hard">3年以上</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h4>起薪</h4>
+      <div class="chips" id="f-pay">
+        <button class="chip" data-k="pay" data-v="8000">8K+</button>
+        <button class="chip" data-k="pay" data-v="12000">12K+</button>
+        <button class="chip" data-k="pay" data-v="15000">15K+</button>
+      </div>
+    </div>
+
+    <button class="chip" id="reset" style="width:100%;padding:7px;color:var(--muted)">清空条件</button>
+  </aside>
+
+  <section>
+    <div class="toolbar">
+      <select id="sort">
+        <option value="ai">按 AI 判断分</option>
+        <option value="new">最新入库</option>
+        <option value="pay">起薪高到低</option>
+      </select>
+      <span class="pill" id="count"></span>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="empty hidden" id="empty">没有符合条件的岗位，放宽一个条件看看。</div>
+  </section>
+</main>
+
+<div class="drawer" id="appsDrawer">
+  <div class="dhead">
+    <strong>投递台账</strong>
+    <span class="pill" id="appState"></span>
+    <button class="chip" id="appsExport" style="margin-right:8px">导出 CSV</button>
+    <button class="dclose" id="appsClose">×</button>
+  </div>
+  <div class="dbody">
+    <div class="appsum" id="appSum"></div>
+    <div class="applist" id="appList"></div>
+  </div>
+</div>
+
+<div class="drawer" id="modelDrawer">
+  <div class="dhead">
+    <strong>模型</strong>
+    <span class="pill" id="modelNow">加载中…</span>
+    <button class="dclose" id="modelClose">×</button>
+  </div>
+  <div class="dbody">
+    <div class="mtip" id="modelTip">切换后新问题立刻用新模型；老的对话记录不动。</div>
+    <div class="mlist" id="modelList"></div>
+    <div class="mnote">余额只有 DeepSeek、硅基流动这类开放了查询接口的能读到，其余显示「查不到」；用量是本机自己记的请求数与 token，不联网。</div>
+  </div>
+</div>
+
+<div class="drawer" id="drawer">
+  <div class="dhead">
+    <strong>AI 助手</strong>
+    <span class="pill" id="rstate">未上传材料</span>
+    <button class="ai-headbtn" id="aiNew" title="清空对话，材料保留">新对话</button>
+    <button class="dclose" id="aiClose">×</button>
+  </div>
+
+  <div class="dbody ai">
+    <div class="ai-files">
+      <div class="fl">我的材料 <b id="fileCount">0</b>/8
+        <button class="fadd" id="fadd">＋ 添加文件</button>
+      </div>
+      <div class="fchips" id="fchips"></div>
+      <input type="file" id="file" accept=".pdf,.docx,.doc,.txt,.md" multiple hidden>
+    </div>
+
+    <div class="ai-chat" id="aiChat">
+      <div class="ai-hero" id="aiHero">
+        <h5>先放材料，再问具体问题</h5>
+        <p>简历、JD、面试反馈都可以传，PDF / DOCX / TXT，一次可传多份。<br>
+        回答引用库里的真实岗位，并给出可直接拿去采集的关键词。</p>
+        <div class="qs" id="qs">
+          <button class="q">我该先投哪三条？</button>
+          <button class="q">我的经历还能投哪些方向？</button>
+          <button class="q">薪资开多少不算亏？</button>
+          <button class="q">帮我定一组搜索关键词</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ai-compose">
+      <div class="ai-input">
+        <textarea id="chatInput" rows="1" placeholder="问点什么，Enter 发送，Shift+Enter 换行"></textarea>
+        <div class="ai-tools">
+          <button class="iconbtn" id="attach" title="添加文件">＋</button>
+          <button class="sendbtn" id="chatSend">发送</button>
+        </div>
+      </div>
+      <div class="ai-hint"><span id="modelHint">多轮对话保留上下文 · 结论可能出错，投递前自己再核一遍</span></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+var DATA = [];
+var F = { city: [], src: [], exp: [], verdict: [], pay: 0, q: '', sort: 'ai' };
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+
+function load(){
+  fetch('/api/jobs').then(function(r){ return r.json(); }).then(function(d){
+    DATA = d.jobs || [];
+    $('pill').textContent = '库内 ' + d.total + ' 条 · 已判 ' + ((d.analysis && d.analysis.count) || 0) + ' 条 · 更新 ' + shortTime(d.updatedAt);
+    buildChips();
+    render();
+  }).catch(function(e){
+    $('pill').textContent = '接口失败：' + e.message;
+  });
+}
+
+function shortTime(iso){
+  if(!iso) return '—';
+  var d = new Date(iso);
+  var p = function(n){ return n < 10 ? '0'+n : ''+n; };
+  return (d.getMonth()+1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+function buildChips(){
+  var cities = [], srcs = [];
+  DATA.forEach(function(j){
+    if (j.city && cities.indexOf(j.city) < 0) cities.push(j.city);
+    if (j.source && srcs.indexOf(j.source) < 0) srcs.push(j.source);
+  });
+  $('f-city').innerHTML = cities.map(function(c){
+    return '<button class="chip" data-k="city" data-v="' + esc(c) + '">' + esc(c) + '</button>';
+  }).join('') || '<span class="pill">暂无</span>';
+  $('f-src').innerHTML = srcs.map(function(s){
+    return '<button class="chip" data-k="src" data-v="' + esc(s) + '">' + esc(s) + '</button>';
+  }).join('') || '<span class="pill">暂无</span>';
+  syncChips();
+}
+
+function syncChips(){
+  var chips = document.querySelectorAll('.chip[data-k]');
+  for (var i=0;i<chips.length;i++){
+    var c = chips[i], k = c.getAttribute('data-k'), v = c.getAttribute('data-v');
+    var on = (k === 'pay') ? (F.pay === Number(v)) : (F[k] && F[k].indexOf(v) >= 0);
+    c.classList.toggle('on', !!on);
+  }
+}
+
+function current(){
+  var out = DATA.filter(function(j){
+    if (F.city.length && F.city.indexOf(j.city) < 0) return false;
+    if (F.src.length && F.src.indexOf(j.source) < 0) return false;
+    if (F.exp.length && F.exp.indexOf(j.expBucket) < 0) return false;
+    if (F.verdict.length && F.verdict.indexOf(j.verdict || '未判') < 0) return false;
+    if (F.pay && (j.salaryMin||0) < F.pay) return false;
+    if (F.q){
+      var hay = (j.title + ' ' + j.company + ' ' + j.address + ' ' + (j.tags||[]).join(' ')).toLowerCase();
+      if (hay.indexOf(F.q.toLowerCase()) < 0) return false;
+    }
+    return true;
+  });
+  if (F.sort === 'ai') out.sort(function(a,b){
+    var av = (a.verdictScore == null ? -1 : a.verdictScore), bv = (b.verdictScore == null ? -1 : b.verdictScore);
+    if (bv !== av) return bv - av;
+    return String(b.lastSeen||'').localeCompare(String(a.lastSeen||''));
+  });
+  else if (F.sort === 'pay') out.sort(function(a,b){ return (b.salaryMin||0) - (a.salaryMin||0); });
+  else out.sort(function(a,b){ return String(b.lastSeen||'').localeCompare(String(a.lastSeen||'')); });
+  return out;
+}
+
+function badge(j){
+  if (!j.verdict) return '<span class="badge raw">未判</span>';
+  var cls = j.verdict === '强推' ? 'strong' : j.verdict === '可试' ? 'try' : 'no';
+  return '<span class="badge ' + cls + '">' + esc(j.verdict) + (j.verdictScore != null ? ' ' + j.verdictScore : '') + '</span>';
+}
+
+function expTag(b){
+  if (b === 'easy') return '<span class="tag easy">经验够得着</span>';
+  if (b === 'hard') return '<span class="tag hard">要求3年以上</span>';
+  return '';
+}
+
+function render(){
+  var rows = current();
+  $('count').textContent = '命中 ' + rows.length + ' / ' + DATA.length + ' 条';
+  $('empty').classList.toggle('hidden', rows.length > 0);
+
+  $('list').innerHTML = rows.slice(0, 300).map(function(j){
+    var chips = '';
+    if (j.exp) chips += '<span class="tag">' + esc(j.exp) + '</span>';
+    if (j.edu) chips += '<span class="tag">' + esc(j.edu) + '</span>';
+    if (j.industry) chips += '<span class="tag">' + esc(j.industry) + '</span>';
+    if (j.size) chips += '<span class="tag">' + esc(j.size) + '</span>';
+    (j.tags||[]).slice(0,5).forEach(function(t){ chips += '<span class="tag">' + esc(t) + '</span>'; });
+    chips += '<span class="tag src">' + esc(j.source) + '</span>';
+    return '<article class="card">' +
+      '<div>' +
+        '<div class="t1"><h3>' + esc(j.title) + '</h3><span class="pay">' + esc(j.salary||'面议') + '</span>' + badge(j) +
+          (j.appStatus ? '<span class="badge app">' + esc(j.appStatus) + '</span>' : '') + '</div>' +
+        '<div class="t2"><span>' + esc(j.company||'招聘方匿名') + ' · ' + esc(j.address || j.city) + '</span></div>' +
+        '<div class="t3">' + expTag(j.expBucket) + chips + '</div>' +
+        (j.verdict ? '<div class="ai">' +
+          (j.reasons && j.reasons.length ? '<div>' + j.reasons.map(function(r){ return '· ' + esc(r); }).join('<br>') + '</div>' : '') +
+          (j.gaps && j.gaps.length ? '<div>缺口：' + j.gaps.map(esc).join('；') + '</div>' : '') +
+          (j.note ? '<div class="note">' + esc(j.note) + '</div>' : '') +
+        '</div>' : '') +
+      '</div>' +
+      '<div class="act">' +
+        (j.appId
+          ? '<button class="go app" data-app="' + esc(j.appId) + '">' + esc(j.appStatus) + '</button>'
+          : (j.url ? '<button class="go" data-add="' + esc(j.url) + '">记入台账</button>' : '')) +
+        (j.url ? '<a class="go" href="' + esc(j.url) + '" target="_blank" rel="noopener">原站</a>' : '') +
+      '</div>' +
+    '</article>';
+  }).join('');
+}
+
+document.addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('.chip[data-k]') : null;
+  if (!b) return;
+  var k = b.getAttribute('data-k'), v = b.getAttribute('data-v');
+  if (k === 'pay'){ var n = Number(v); F.pay = (F.pay === n ? 0 : n); }
+  else { var i = F[k].indexOf(v); if (i >= 0) F[k].splice(i,1); else F[k].push(v); }
+  syncChips(); render();
+});
+
+$('q').addEventListener('input', function(){ F.q = this.value.trim(); render(); });
+$('sort').addEventListener('change', function(){ F.sort = this.value; render(); });
+$('reset').onclick = function(){
+  F = { city: [], src: [], exp: [], verdict: [], pay: 0, q: '', sort: F.sort };
+  $('q').value = ''; syncChips(); render();
+};
+
+// 采集
+function pushLog(line){
+  var el = $('log');
+  el.textContent = (line + '\n' + el.textContent).slice(0, 1200);
+}
+function startScan(cities, kws){
+  if (!cities.length || !kws.length) return alert('城市和关键词都要填');
+  $('scanBtn').disabled = true;
+  $('scanBtn').textContent = '采集中…';
+  pushLog('开始：' + cities.join('/') + ' × ' + kws.join('/'));
+  // 记住这次的采集范围，存在本机 config.json，不进仓库
+  fetch('/api/config', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ cities: cities, keywords: kws })
+  }).catch(function(){});
+  fetch('/api/scan', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ cities: cities, keywords: kws, maxPages: 1, delayMs: 2500 })
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if (!d.ok) { pushLog('未能启动：' + (d.error||'')); $('scanBtn').disabled = false; $('scanBtn').textContent = '开始采集'; }
+  }).catch(function(e){ pushLog('请求失败 ' + e.message); $('scanBtn').disabled = false; });
+}
+
+$('scanBtn').onclick = function(){
+  var cities = $('cities').value.split(',').map(function(s){return s.trim();}).filter(Boolean);
+  var kws = $('keywords').value.split(',').map(function(s){return s.trim();}).filter(Boolean);
+  startScan(cities, kws);
+};
+
+var es = new EventSource('/api/scan/events');
+es.onmessage = function(ev){
+  var d = JSON.parse(ev.data);
+  if (d.type === 'state'){
+    if (d.scan && d.scan.running){ $('scanBtn').disabled = true; $('scanBtn').textContent = '采集中… ' + (d.scan.progress||''); }
+  }
+  if (d.type === 'start'){ pushLog('任务已启动'); }
+  if (d.type === 'round'){
+    pushLog(d.city + '/' + d.keyword + ' 命中' + d.hits + ' 新增' + d.added + (d.error ? ' 失败:' + d.error : ''));
+  }
+  if (d.type === 'done'){
+    pushLog('完成：新增 ' + d.added + '，库内 ' + d.total + ' 条');
+    $('scanBtn').disabled = false; $('scanBtn').textContent = '开始采集';
+    load();
+  }
+  if (d.type === 'error'){
+    pushLog('异常：' + d.message);
+    $('scanBtn').disabled = false; $('scanBtn').textContent = '开始采集';
+  }
+};
+es.onerror = function(){ /* 浏览器会自动重连 */ };
+
+// ===== 投递台账 =====
+var STATUSES = ['已投', '面试中', '已通过', '已拒', '放弃'];
+var APPS = [];
+
+function loadApps(){
+  return fetch('/api/apps').then(function(r){ return r.json(); }).then(function(d){
+    APPS = d.items || [];
+    $('appsCount').textContent = APPS.length;
+    renderApps(d.stats);
+  }).catch(function(){});
+}
+
+function renderApps(st){
+  if (st && st.byStatus){
+    var parts = STATUSES.map(function(s){ return s + ' ' + (st.byStatus[s] || 0); });
+    $('appSum').innerHTML = '<span>合计 <b>' + st.total + '</b> 条：' + esc(parts.join(' · ')) + '</span>';
+  } else {
+    $('appSum').innerHTML = '';
+  }
+  if (!APPS.length){
+    $('appList').innerHTML = '<div class="empty" style="padding:26px 14px">还没有记录，在岗位卡片上点「记入台账」。</div>';
+    return;
+  }
+  $('appList').innerHTML = APPS.map(function(a){
+    return '<div class="approw">' +
+      '<div class="t1"><h3>' + esc(a.title) + '</h3><span class="pay">' + esc(a.salary || '') + '</span></div>' +
+      '<div class="meta">' + esc(a.company || '匿名') + ' · ' + esc(a.city || '') + ' · ' + esc(a.source || '') +
+        ' · 更新 ' + shortTime(a.updatedAt) + '</div>' +
+      '<div class="st">' + STATUSES.map(function(s){
+        return '<button class="chip' + (a.status === s ? ' on' : '') + '" data-sid="' + esc(a.id) + '" data-st="' + esc(s) + '">' + s + '</button>';
+      }).join('') + '</div>' +
+      (a.note ? '<div class="note">' + esc(a.note) + '</div>' : '') +
+      '<div class="ops">' +
+        '<button data-note="' + esc(a.id) + '">写备注</button>' +
+        (a.url ? '<a href="' + esc(a.url) + '" target="_blank" rel="noopener">原站</a>' : '') +
+        '<button data-del="' + esc(a.id) + '">删除</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+$('appsToggle').onclick = function(){
+  var open = $('appsDrawer').classList.toggle('open');
+  if (open){ $('drawer').classList.remove('open'); loadApps(); }
+};
+
+// 导出 CSV：带 BOM，Excel 直接认中文
+$('appsExport').onclick = function(){
+  if (!APPS.length){ alert('台账还是空的'); return; }
+  var head = ['岗位', '公司', '城市', '来源', '薪资', '状态', '最近备注', '最近变更', '链接'];
+  var cell = function(v){
+    v = (v == null ? '' : String(v)).replace(/"/g, '""');
+    return '"' + v + '"';
+  };
+  var lines = [head.map(cell).join(',')].concat(APPS.map(function(a){
+    var last = (a.timeline && a.timeline.length) ? a.timeline[a.timeline.length - 1] : null;
+    return [a.title, a.company, a.city, a.source, a.salary, a.status, a.note,
+      (last && last.at ? last.at.slice(0, 16).replace('T', ' ') : a.updatedAt ? String(a.updatedAt).slice(0, 16).replace('T', ' ') : ''),
+      a.url].map(cell).join(',');
+  }));
+  var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '投递台账_' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+};
+$('appsClose').onclick = function(){ $('appsDrawer').classList.remove('open'); };
+
+document.addEventListener('click', function(e){
+  var t = e.target;
+  if (!t || !t.getAttribute) return;
+
+  var addUrl = t.getAttribute('data-add');
+  if (addUrl){
+    var job = DATA.filter(function(j){ return j.url === addUrl; })[0] || { url: addUrl };
+    postApp(job);
+    return;
+  }
+  var appId = t.getAttribute('data-app');
+  if (appId){ $('appsDrawer').classList.add('open'); $('drawer').classList.remove('open'); loadApps(); return; }
+
+  var sid = t.getAttribute('data-sid'), st = t.getAttribute('data-st');
+  if (sid && st){ patchApp(sid, { status: st }); return; }
+
+  var noteId = t.getAttribute('data-note');
+  if (noteId){
+    var cur = (APPS.filter(function(a){ return a.id === noteId; })[0] || {}).note || '';
+    var v = prompt('备注（面试时间、联系人、薪资谈判等）', cur);
+    if (v !== null) patchApp(noteId, { note: v });
+    return;
+  }
+  var delId = t.getAttribute('data-del');
+  if (delId && confirm('从台账删除这条？')){
+    fetch('/api/apps?id=' + encodeURIComponent(delId), { method: 'DELETE' }).then(function(){ loadApps(); load(); });
+  }
+});
+
+function postApp(job){
+  fetch('/api/apps', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ url: job.url, title: job.title, company: job.company, salary: job.salary, city: job.city, source: job.source })
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if (!d.ok) return alert(d.error || '入账失败');
+    loadApps().then(load);
+  }).catch(function(e){ alert('入账失败：' + e.message); });
+}
+
+function patchApp(id, patch){
+  patch.id = id;
+  fetch('/api/apps', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) })
+    .then(function(r){ return r.json(); }).then(function(d){
+      if (!d.ok) return alert(d.error || '更新失败');
+      loadApps().then(load);
+    });
+}
+
+// ===== AI 助手 =====
+var DOCS = [];
+
+function toast(msg, actionLabel, action){
+  var t = $('toast');
+  t.textContent = msg;
+  if (actionLabel && action){
+    var b = document.createElement('button');
+    b.className = 'toast-act';
+    b.textContent = actionLabel;
+    b.onclick = function(){ t.classList.remove('show'); action(); };
+    t.appendChild(b);
+  }
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function(){ t.classList.remove('show'); }, actionLabel ? 6000 : 2400);
+}
+
+// 轻量 markdown：段落、粗体、行内代码、无序/有序列表
+function md(text){
+  var raw = String(text || '').replace(/\r/g, '');
+  var inline = function(s){
+    return esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  };
+  return raw.split(/\n{2,}/).map(function(block){
+    var lines = block.split('\n');
+    var isUl = lines.length && lines.every(function(l){ return /^\s*[-*·]\s+/.test(l); });
+    var isOl = lines.length && lines.every(function(l){ return /^\s*\d+[.、)]\s+/.test(l); });
+    if (isUl) return '<ul>' + lines.map(function(l){ return '<li>' + inline(l.replace(/^\s*[-*·]\s+/, '')) + '</li>'; }).join('') + '</ul>';
+    if (isOl) return '<ol>' + lines.map(function(l){ return '<li>' + inline(l.replace(/^\s*\d+[.、)]\s+/, '')) + '</li>'; }).join('') + '</ol>';
+    return '<p>' + lines.map(inline).join('<br>') + '</p>';
+  }).join('');
+}
+
+function hideHero(){ var h = $('aiHero'); if (h) h.style.display = 'none'; }
+function scrollChatBottom(){ var el = $('aiChat'); el.scrollTop = el.scrollHeight; }
+
+function pushMsg(role, text, opts){
+  opts = opts || {};
+  hideHero();
+  var row = document.createElement('div');
+  row.className = 'mrow ' + (role === 'user' ? 'me' : 'ai');
+  var ava = document.createElement('div');
+  ava.className = 'ava';
+  ava.textContent = role === 'user' ? '我' : 'AI';
+  var bub = document.createElement('div');
+  bub.className = 'bubble';
+  bub.innerHTML = opts.html ? text : md(text);
+  if (opts.time){
+    var m = document.createElement('span');
+    m.className = 'meta';
+    m.textContent = opts.time;
+    bub.appendChild(m);
+  }
+  row.appendChild(ava);
+  row.appendChild(bub);
+  $('aiChat').appendChild(row);
+  scrollChatBottom();
+  return row;
+}
+
+function typingRow(){
+  hideHero();
+  var row = document.createElement('div');
+  row.className = 'mrow ai';
+  row.innerHTML = '<div class="ava">AI</div><div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div>';
+  $('aiChat').appendChild(row);
+  scrollChatBottom();
+  return row;
+}
+
+function clearChatUI(){
+  var rows = $('aiChat').querySelectorAll('.mrow');
+  for (var i = 0; i < rows.length; i++) rows[i].remove();
+  var h = $('aiHero');
+  if (h) h.style.display = '';
+}
+
+// ---- 材料：多文件 ----
+function diagnosisText(doc){
+  var a = (doc && doc.analysis) || {};
+  var L = [];
+  L.push('**《' + doc.file + '》诊断**');
+  if (a['一句话定位']) L.push('定位：' + a['一句话定位']);
+  var tracks = (a['赛道'] || []).slice(0, 3).map(function(t){ return t.方向 + '(' + t.契合度 + ')'; });
+  if (tracks.length) L.push('可行方向：' + tracks.join('、'));
+  if (a['薪资定位'] && a['薪资定位'].区间) L.push('薪资定位：' + a['薪资定位'].区间);
+  var bad = (a['硬伤'] || []).slice(0, 2).map(function(h){ return h.问题 + (h.改法 ? ' → ' + h.改法 : ''); });
+  if (bad.length) L.push('硬伤：' + bad.join('；'));
+  if (a['匹配度判断']) L.push('匹配度：' + a['匹配度判断']);
+  var next = (a['下一步'] || []).slice(0, 2);
+  if (next.length) L.push('下一步：' + next.join('；'));
+  if (L.length === 1) L.push('（这份材料的诊断没存下来，可以直接问我）');
+  return L.join('\n');
+}
+
+function docPlan(doc){
+  var kw = ((doc.analysis || {})['搜索关键词'] || []).slice(0, 8);
+  var cities = ((doc.analysis || {})['期望城市'] || []).slice(0, 4);
+  if (!kw.length && !cities.length) return null;
+  return { cities: cities, keywords: kw, reason: '按这份材料的诊断给出的搜索词' };
+}
+
+function showDocDiag(id){
+  var doc = null;
+  for (var i = 0; i < DOCS.length; i++) if (DOCS[i].id === id) doc = DOCS[i];
+  if (!doc) return;
+  var row = pushMsg('ai', diagnosisText(doc), { time: shortTime(doc.uploadedAt) });
+  var card = docPlan(doc);
+  if (card){
+    var el = planCard(card);
+    if (el){ row.querySelector('.bubble').appendChild(el); scrollChatBottom(); }
+  }
+}
+
+function renderDocs(){
+  $('fileCount').textContent = DOCS.length;
+  $('rstate').textContent = DOCS.length ? (DOCS.length + ' 份材料') : '未上传材料';
+  var host = $('fchips');
+  if (!DOCS.length){
+    host.innerHTML = '<span class="pill">还没有材料，直接问也能答，但结论会泛</span>';
+    return;
+  }
+  host.innerHTML = DOCS.map(function(d){
+    return '<span class="fchip">' +
+      '<span class="k">' + esc(d.kind || '文件') + '</span>' +
+      '<span class="n" data-view="' + esc(d.id) + '" title="' + esc(d.file) + '（点击看诊断）">' + esc(d.file) + '</span>' +
+      '<button class="x" data-del="' + esc(d.id) + '" title="移除">×</button>' +
+    '</span>';
+  }).join('');
+  var vs = host.querySelectorAll('[data-view]');
+  for (var v = 0; v < vs.length; v++){
+    vs[v].onclick = function(){ showDocDiag(this.getAttribute('data-view')); };
+  }
+  var xs = host.querySelectorAll('[data-del]');
+  for (var i = 0; i < xs.length; i++){
+    xs[i].onclick = function(){
+      var id = this.getAttribute('data-del');
+      if (!confirm('移除这份材料的分析结果？')) return;
+      fetch('/api/resume?id=' + encodeURIComponent(id), { method: 'DELETE' })
+        .then(function(r){ return r.json(); }).then(function(d){
+          if (!d.ok) return toast(d.error || '删除失败');
+          DOCS = d.documents || [];
+          renderDocs();
+          toast('已移除');
+        });
+    };
+  }
+}
+
+function loadDocs(){
+  return fetch('/api/resume').then(function(r){ return r.json(); }).then(function(d){
+    DOCS = d.documents || [];
+    renderDocs();
+    return DOCS;
+  }).catch(function(){ return DOCS; });
+}
+
+function uploadOne(file){
+  return fetch('/api/resume/upload', {
+    method: 'POST',
+    headers: { 'x-filename': encodeURIComponent(file.name) },
+    body: file
+  }).then(function(r){ return r.json(); });
+}
+
+function uploadFiles(files){
+  var list = Array.prototype.slice.call(files || []);
+  if (!list.length) return;
+  var ok = [], bad = [], okDocs = [], i = 0;
+  pushMsg('user', '上传 ' + list.length + ' 个文件：' + list.map(function(f){ return f.name; }).join('、'),
+    { time: shortTime(new Date().toISOString()) });
+  var wait = typingRow();
+  var bub = wait.querySelector('.bubble');
+
+  var finish = function(){
+    wait.remove();
+    loadDocs().then(function(){
+      if (!ok.length){
+        pushMsg('ai', '都没读进来：' + bad.join('；'));
+        return;
+      }
+      if (bad.length) pushMsg('ai', '有 ' + bad.length + ' 份没读进来：' + bad.join('；'));
+      // 每份新材料的诊断单独一条，最后一并问要不要采
+      okDocs.forEach(function(doc){
+        var row = pushMsg('ai', diagnosisText(doc), { time: shortTime(doc.uploadedAt) });
+        var card = docPlan(doc);
+        if (card){
+          var el = planCard(card);
+          if (el){ row.querySelector('.bubble').appendChild(el); scrollChatBottom(); }
+        }
+      });
+      pushMsg('ai', '已读入 ' + ok.length + ' 份，可以接着问，比如「这几份材料放在一起，我最该补什么」。',
+        { time: shortTime(new Date().toISOString()) });
+    });
+  };
+
+  var step = function(){
+    if (i >= list.length) return finish();
+    var f = list[i++];
+    if (!/\.(pdf|docx|doc|txt|md)$/i.test(f.name)){ bad.push(f.name + '（格式不支持）'); return step(); }
+    bub.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> <span class="pill" style="vertical-align:middle">解析 ' +
+      esc(f.name) + ' (' + i + '/' + list.length + ')</span>';
+    uploadOne(f).then(function(d){
+      if (d.ok){ ok.push(d.file || f.name); if (d.document) okDocs.push(d.document); }
+      else bad.push(f.name + '：' + (d.error || '未知错误'));
+      step();
+    }).catch(function(e){ bad.push(f.name + '：' + e.message); step(); });
+  };
+  step();
+}
+
+$('fadd').onclick = function(){ $('file').click(); };
+$('attach').onclick = function(){ $('file').click(); };
+$('file').onchange = function(){ uploadFiles(this.files); this.value = ''; };
+['dragenter', 'dragover'].forEach(function(t){
+  $('drawer').addEventListener(t, function(e){ e.preventDefault(); });
+});
+$('drawer').addEventListener('drop', function(e){
+  e.preventDefault();
+  if (e.dataTransfer && e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files);
+});
+
+// ---- 一键把 AI 的结论填进采集框 ----
+function fillScanBox(cities, keywords){
+  // 用 AI 给的方案直接替换采集框（框里的旧值由用户自己决定要不要留）
+  var curC = (cities || []).slice(), curK = (keywords || []).slice();
+  if (curC.length) $('cities').value = curC.join(',');
+  if (curK.length) $('keywords').value = curK.join(',');
+  fetch('/api/config', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ cities: curC, keywords: curK })
+  }).catch(function(){});
+  return { cities: curC, keywords: curK };
+}
+
+function applyPlan(cities, keywords, auto){
+  var prev = { cities: $('cities').value, keywords: $('keywords').value };
+  var r = fillScanBox(cities, keywords);
+  if (!auto){
+    toast('已替换采集框', '撤销', function(){
+      $('cities').value = prev.cities;
+      $('keywords').value = prev.keywords;
+      fetch('/api/config', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          cities: prev.cities.split(',').map(function(s){ return s.trim(); }).filter(Boolean),
+          keywords: prev.keywords.split(',').map(function(s){ return s.trim(); }).filter(Boolean)
+        })
+      }).catch(function(){});
+      toast('已还原');
+    });
+    return;
+  }
+  var combos = (r.cities.length || 1) * (r.keywords.length || 1);
+  var msg = '将按 ' + r.cities.length + ' 个城市 × ' + r.keywords.length + ' 个关键词开始采集（约 ' + combos + ' 组，每组 4 个平台）：\n\n' +
+    '城市：' + r.cities.join('、') + '\n关键词：' + r.keywords.join('、') +
+    (combos > 12 ? '\n\n组合偏多，可能跑十几分钟。想快一点就先删几个关键词。' : '\n\n现在开始吗？');
+  if (!confirm(msg)){ toast('已填入采集框，未开始采集'); return; }
+  startScan(r.cities, r.keywords);
+  if (window.innerWidth < 880) $('drawer').classList.remove('open');
+  toast('采集已启动，进度看左侧日志');
+}
+
+function planCard(scan){
+  var cities = scan.cities || [], kws = scan.keywords || [];
+  if (!cities.length && !kws.length) return null;
+  var showK = kws.slice(0, 6).join('、') + (kws.length > 6 ? ' 等 ' + kws.length + ' 个' : '');
+  var el = document.createElement('div');
+  el.className = 'plan';
+  el.innerHTML =
+    '<div class="pt">要不要按这组条件去采一轮？</div>' +
+    (cities.length ? '<div class="prow">城市：<b>' + esc(cities.join('、')) + '</b></div>' : '') +
+    (kws.length ? '<div class="prow">关键词：<b>' + esc(showK) + '</b></div>' : '') +
+    (scan.reason ? '<div class="prow" style="color:#71767f">' + esc(scan.reason) + '</div>' : '') +
+    '<div class="pops">' +
+      '<button class="pbtn primary" data-act="auto">填入并开始采集</button>' +
+      '<button class="pbtn" data-act="fill">只填入</button>' +
+      '<button class="pbtn" data-act="skip">先不采</button>' +
+    '</div>';
+  var acts = el.querySelectorAll('[data-act]');
+  for (var i = 0; i < acts.length; i++){
+    acts[i].onclick = function(){
+      var a = this.getAttribute('data-act');
+      if (a === 'skip'){ el.remove(); return; }
+      applyPlan(cities, kws, a === 'auto');
+    };
+  }
+  return el;
+}
+
+// ---- 对话 ----
+function sendQuestion(q){
+  q = String(q || '').trim();
+  if (!q) return;
+  pushMsg('user', q, { time: shortTime(new Date().toISOString()) });
+  $('chatSend').disabled = true;
+  var wait = typingRow();
+  fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ question: q })
+  }).then(function(r){ return r.json(); }).then(function(d){
+    wait.remove();
+    if (!d.ok){
+      var e = String(d.error || '未知错误');
+      if (/402|Insufficient|所有模型都调用失败/i.test(e)){
+        e = e + '\n\n在 mcp-jobs/.env 里加一个备用 key（智谱 ZHIPU / 豆包 ARK / 通义 DASHSCOPE / OpenAI / Claude 任选其一）并重启服务，主力欠费时会自动切过去。';
+      }
+      return pushMsg('ai', '出错：' + e);
+    }
+    var row = pushMsg('ai', d.answer, {
+      time: shortTime(new Date().toISOString()) + (d.model ? ' · ' + d.model : '')
+    });
+    if (d.scan){
+      var card = planCard(d.scan);
+      if (card){ row.querySelector('.bubble').appendChild(card); scrollChatBottom(); }
+    }
+  }).catch(function(err){
+    wait.remove();
+    pushMsg('ai', '请求失败：' + err.message);
+  }).then(function(){ $('chatSend').disabled = false; });
+}
+
+// ---- 模型状态与切换 ----
+var MODEL = { providers: [] };
+
+function labelOf(name){
+  for (var i = 0; i < MODEL.providers.length; i++){
+    if (MODEL.providers[i].name === name) return MODEL.providers[i].label;
+  }
+  return name;
+}
+
+function fmtTok(n){
+  if (!n) return '0';
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+  return String(n);
+}
+
+function loadModelStatus(){
+  return fetch('/api/model').then(function(r){ return r.json(); }).then(function(d){
+    MODEL = d;
+    var el = $('modelHint');
+    if (!el) return d;
+    var ready = (d.providers || []).filter(function(p){ return p.ready; });
+    if (!ready.length){
+      el.textContent = '还没接入模型 key · 点右上角「模型」看怎么接';
+      return d;
+    }
+    var act = (d.providers || []).filter(function(p){ return p.name === d.active; })[0] || ready[0];
+    el.textContent = '当前模型 ' + act.model +
+      (ready.length > 1 ? '（已接 ' + ready.length + ' 家，失败自动切）' : '') +
+      ' · 结论可能出错，投递前自己再核一遍';
+    return d;
+  }).catch(function(){});
+}
+
+function balanceText(b){
+  if (b === null || b === undefined) return '余额：查不到（这家没开放余额接口）';
+  if (b.error) return '余额：查询失败';
+  if (!isFinite(b.total)) return '余额：查不到';
+  var s = '余额：' + (b.currency === 'USD' ? '$' : '¥') + Number(b.total).toFixed(2);
+  if (b.note) s += ' · ' + b.note;
+  return s;
+}
+
+function renderModelPanel(d){
+  MODEL = d;
+  var ready = (d.providers || []).filter(function(p){ return p.ready; });
+  $('modelNow').textContent = ready.length
+    ? ('当前 ' + (d.active ? (labelOf(d.active) + ' · ' + ((d.providers.filter(function(p){ return p.name === d.active; })[0] || {}).model || '')) : '未指定'))
+    : '未接入任何模型';
+
+  var html = '';
+  // 自动行
+  html += '<div class="mc ' + (d.preferred ? '' : 'on') + '">' +
+    '<div class="mhead"><b>按顺序自动</b><span class="mstate ' + (d.preferred ? 'off' : 'cur') + '">' +
+    (d.preferred ? '未启用' : '使用中') + '</span></div>' +
+    '<div class="mline">顺序：<span class="d">' + esc(d.order || '') + '</span></div>' +
+    '<div class="mline">前一个欠费 / 限流 / 超时，自动切下一个。</div>' +
+    '<div class="mact"><button class="mbtn' + (d.preferred ? '' : ' primary') + '" data-auto="1"' +
+    (d.preferred ? '' : ' disabled') + '>' + (d.preferred ? '恢复自动' : '使用中') + '</button></div>' +
+    '</div>';
+
+  (d.providers || []).forEach(function(p){
+    var isActive = p.ready && d.active === p.name;
+    var cls = 'mc' + (isActive ? ' on' : '') + (p.ready ? '' : ' off');
+    var state = !p.ready ? '<span class="mstate off">未接入 key</span>'
+      : (isActive ? '<span class="mstate cur">使用中</span>'
+        : (p.cooling ? '<span class="mstate cool">冷却中</span>' : '<span class="mstate">可用</span>'));
+    var today = p.usage && p.usage.today;
+    var total = p.usage && p.usage.total;
+    var useLine = '今日 ' + (today ? today.requests + ' 次 · ' + fmtTok((today.prompt || 0) + (today.completion || 0)) + ' tokens' : '0 次') +
+      ' · 累计 ' + (total ? total.requests + ' 次 · ' + fmtTok((total.prompt || 0) + (total.completion || 0)) : '0 次');
+    var btn = isActive ? '<button class="mbtn primary" disabled>使用中</button>'
+      : (p.ready ? '<button class="mbtn" data-pick="' + esc(p.name) + '">切换到这家</button>'
+        : '<button class="mbtn" disabled>未接入</button><span class="mkey">在 .env 填 ' + esc(p.keyEnv) + ' 后重启</span>');
+    html += '<div class="' + cls + '">' +
+      '<div class="mhead"><b>' + esc(p.label) + '</b>' + state + '</div>' +
+      '<div class="mline">模型 <code>' + esc(p.model) + '</code></div>' +
+      '<div class="mline">' + esc(useLine) + '</div>' +
+      (p.ready ? '<div class="mline ' + (p.balance && p.balance.error ? 'd' : '') + '">' + esc(balanceText(p.balance)) + '</div>' : '') +
+      '<div class="mact">' + btn + '</div>' +
+      '</div>';
+  });
+  $('modelList').innerHTML = html;
+
+  var picks = $('modelList').querySelectorAll('[data-pick]');
+  for (var i = 0; i < picks.length; i++){
+    picks[i].onclick = function(){ switchModel(this.getAttribute('data-pick')); };
+  }
+  var autos = $('modelList').querySelectorAll('[data-auto]');
+  for (var j = 0; j < autos.length; j++){
+    autos[j].onclick = function(){ switchModel(''); };
+  }
+}
+
+function switchModel(name){
+  fetch('/api/model', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ provider: name })
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if (!d.ok){
+      toast(d.error || '切换失败');
+      return;
+    }
+    toast(name ? '已切换到 ' + labelOf(name) : '已恢复自动顺序');
+    loadModelPanel();
+    loadModelStatus();
+  }).catch(function(e){ toast('切换失败：' + e.message); });
+}
+
+function loadModelPanel(){
+  return fetch('/api/model').then(function(r){ return r.json(); }).then(renderModelPanel).catch(function(){});
+}
+
+function loadHistory(){
+  return fetch('/api/chat').then(function(r){ return r.json(); }).then(function(d){
+    (d.messages || []).forEach(function(m){
+      var row = pushMsg(m.role === 'user' ? 'user' : 'ai', m.content, { time: shortTime(m.at) });
+      if (m.role !== 'user' && m.scan){
+        var card = planCard(m.scan);
+        if (card) row.querySelector('.bubble').appendChild(card);
+      }
+    });
+    scrollChatBottom();
+  }).catch(function(){});
+}
+
+$('aiToggle').onclick = function(){
+  var open = $('drawer').classList.toggle('open');
+  if (open){ $('appsDrawer').classList.remove('open'); $('modelDrawer').classList.remove('open'); }
+};
+$('aiClose').onclick = function(){ $('drawer').classList.remove('open'); };
+
+$('modelToggle').onclick = function(){
+  var open = $('modelDrawer').classList.toggle('open');
+  if (open){ loadModelPanel(); $('drawer').classList.remove('open'); $('appsDrawer').classList.remove('open'); }
+};
+$('modelClose').onclick = function(){ $('modelDrawer').classList.remove('open'); };
+$('modelHint').onclick = function(){
+  $('modelDrawer').classList.add('open'); loadModelPanel();
+};
+
+$('aiNew').onclick = function(){
+  if (!confirm('清空对话历史？已上传的材料和分析会保留。')) return;
+  fetch('/api/chat', { method: 'DELETE' }).then(function(r){ return r.json(); }).then(function(){
+    clearChatUI();
+    toast('已开新对话');
+  });
+};
+
+var quickBtns = document.querySelectorAll('#qs .q');
+for (var qi = 0; qi < quickBtns.length; qi++){
+  quickBtns[qi].onclick = function(){ sendQuestion(this.textContent); };
+}
+
+$('chatSend').onclick = function(){
+  var v = $('chatInput').value;
+  $('chatInput').value = '';
+  $('chatInput').style.height = 'auto';
+  sendQuestion(v);
+};
+
+var ta = $('chatInput');
+ta.addEventListener('input', function(){
+  this.style.height = 'auto';
+  this.style.height = Math.min(120, this.scrollHeight) + 'px';
+});
+ta.addEventListener('keydown', function(e){
+  if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); $('chatSend').click(); }
+});
+
+loadDocs();
+loadHistory();
+loadModelStatus();
+
+loadApps();
+
+// 采集范围来自本机配置（首次为空，填过会自动记住）
+fetch('/api/config').then(function(r){ return r.json(); }).then(function(d){
+  if (d.cities && d.cities.length && !$('cities').value) $('cities').value = d.cities.join(',');
+  if (d.keywords && d.keywords.length && !$('keywords').value) $('keywords').value = d.keywords.join(',');
+}).catch(function(){});
+
+load();
+</script>
+</body>
+</html>
