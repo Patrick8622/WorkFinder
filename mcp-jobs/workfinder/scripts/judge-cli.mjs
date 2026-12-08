@@ -5,7 +5,7 @@ import { DATA_DIR, ROOT } from '../lib/mcp.mjs';
 import { load } from '../lib/store.mjs';
 import { prescreenAll } from '../lib/prescreen.mjs';
 import { buildMessages, parseJudgement } from '../lib/prompt.mjs';
-import { chat, llmConfig } from '../lib/llm.mjs';
+import { chat, llmConfig, preferredProvider, providerList } from '../lib/llm.mjs';
 import { loadProfile } from '../lib/profile.mjs';
 
 const args = process.argv.slice(2);
@@ -34,7 +34,9 @@ const queue = candidates
   .filter(c => FORCE || !judged.has(c.url))
   .slice(0, TOP);
 
-console.log(`候选 ${candidates.length} 条，待判断 ${queue.length} 条，模型 ${llmConfig().model}`);
+const pref = preferredProvider();
+const using = providerList().find(p => p.name === pref) || providerList()[0];
+console.log(`候选 ${candidates.length} 条，待判断 ${queue.length} 条，模型 ${using ? using.name + ' / ' + using.model : '未配置'}`);
 
 if (!queue.length) {
   console.log('没有需要新判断的岗位（已全部有缓存）。加 --force 可强制重判。');

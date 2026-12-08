@@ -193,6 +193,7 @@
   .mhead b{font-size:13px}
   .mstate{font-size:11px;padding:1px 7px;border-radius:999px;background:#eef7ee;color:#2f7d32;white-space:nowrap}
   .mstate.cool{background:#fff4e5;color:#a35b00}
+  .mErr{color:#b02a2a;background:#fdf1f1;border-radius:6px;padding:4px 6px;font-size:11px;line-height:1.45}
   .mstate.off{background:#f2f4f8;color:#8a93a3}
   .mstate.cur{background:#eef2fe;color:var(--accent)}
   .mline{font-size:12px;color:#5d6472;line-height:1.7;overflow-wrap:anywhere}
@@ -1070,17 +1071,19 @@ function renderModelPanel(d){
     var cls = 'mc' + (isActive ? ' on' : '') + (p.ready ? '' : ' off');
     var state = !p.ready ? '<span class="mstate off">未接入 key</span>'
       : (isActive ? '<span class="mstate cur">使用中</span>'
-        : (p.cooling ? '<span class="mstate cool">冷却中</span>' : '<span class="mstate">可用</span>'));
+        : (p.cooling ? '<span class="mstate cool">冷却中</span>' : (p.error ? '<span class="mstate cool">上次失败</span>' : '<span class="mstate">可用</span>')));
     var today = p.usage && p.usage.today;
     var total = p.usage && p.usage.total;
     var useLine = '今日 ' + (today ? today.requests + ' 次 · ' + fmtTok((today.prompt || 0) + (today.completion || 0)) + ' tokens' : '0 次') +
       ' · 累计 ' + (total ? total.requests + ' 次 · ' + fmtTok((total.prompt || 0) + (total.completion || 0)) : '0 次');
     var btn = isActive ? '<button class="mbtn primary" disabled>使用中</button>'
       : (p.ready ? '<button class="mbtn" data-pick="' + esc(p.name) + '">切换到这家</button>'
-        : '<button class="mbtn" disabled>未接入</button><span class="mkey">在 .env 填 ' + esc(p.keyEnv) + ' 后重启</span>');
+        : '<button class="mbtn" disabled>未接入</button><span class="mkey">在 mcp-jobs/.env 填 ' + esc(p.keyEnv) + ' 后重启</span>');
+    var errLine = p.error ? '<div class="mline mErr">' + esc(p.error) + (p.cooling ? '（' + Math.max(1, Math.round((new Date(p.retryAt).getTime() - Date.now()) / 60000)) + ' 分钟后自动重试）' : '') + '</div>' : '';
     html += '<div class="' + cls + '">' +
       '<div class="mhead"><b>' + esc(p.label) + '</b>' + state + '</div>' +
       '<div class="mline">模型 <code>' + esc(p.model) + '</code></div>' +
+      errLine +
       '<div class="mline">' + esc(useLine) + '</div>' +
       (p.ready ? '<div class="mline ' + (p.balance && p.balance.error ? 'd' : '') + '">' + esc(balanceText(p.balance)) + '</div>' : '') +
       '<div class="mact">' + btn + '</div>' +

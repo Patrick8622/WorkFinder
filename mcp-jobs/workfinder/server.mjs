@@ -164,15 +164,21 @@ const server = http.createServer(async (req, res) => {
           ...c,
           ready: used.has(c.name),
           cooling: live ? live.cooling : false,
+          error: live ? live.error : '',
           usage: { today: usage.today[c.name] || null, total: usage.total[c.name] || null },
           balance: bal[c.name] ?? null
         };
       });
+      // 面板上的"使用中"：手动选过的优先，没选过就看最近一次实际成功的，都没有才按顺序第一个
+      const names = st.providers.map(p => p.name);
+      const active = names.includes(st.preferred)
+        ? st.preferred
+        : (st.lastUsed && st.lastUsed.provider && names.includes(st.lastUsed.provider) ? st.lastUsed.provider : (names[0] || ''));
       return sendJson(res, 200, {
         ok: true,
         order: st.order,
         preferred: st.preferred,
-        active: st.providers[0] ? st.providers[0].name : '',
+        active,
         lastUsed: st.lastUsed,
         day: usage.day,
         providers

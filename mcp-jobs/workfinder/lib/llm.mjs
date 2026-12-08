@@ -158,6 +158,8 @@ const DEFAULT_ORDER = 'deepseek,zhipu,doubao,dashscope,siliconflow,openai,gemini
 
 // 供应商失败后的冷却，避免每次都先撞一遍死掉的接口
 const downUntil = new Map();
+// 记住最近一次失败的原因，面板上直接告诉用户是欠费、key 错还是模型没开通
+const downReason = new Map();
 const COOL_LONG = 10 * 60 * 1000;
 const COOL_SHORT = 60 * 1000;
 
@@ -247,13 +249,35 @@ export function modelStatus() {
       label: p.label,
       model: p.model,
       protocol: p.protocol,
-      cooling: (downUntil.get(p.name) || 0) > now
+      cooling: (downUntil.get(p.name) || 0) > now,
+      retryAt: (downUntil.get(p.name) || 0) > now ? new Date(downUntil.get(p.name)).toISOString() : '',
+      error: downReason.get(p.name) || ''
     })),
     lastUsed
   };
 }
 
 function cool(name, ms) { downUntil.set(name, Date.now() + ms); }
+
+// 把各家五花八门的错误压成一句人话
+function shortError(e) {
+  if (e.name === 'AbortError') return '超时没响应';
+  if (/fetch failed|ENOTFOUND|ECONN|ETIMEDOUT/i.test(e.message || '')) return '网络连不上（可能要代理）';
+  const body = String(e.body || '');
+  let msg = '';
+  try {
+    const j = JSON.parse(body);
+    msg = j?.error?.message || j?.message || j?.error?.code || '';
+  } catch {
+    msg = body;
+  }
+  msg = String(msg || '').replace(/\s+/g, ' ').trim().slice(0, 90);
+  const st = e.status ? e.status + ' ' : '';
+  if (/Insufficient Balance|insufficient_balance/i.test(body || '')) return `${st}余额不足`;
+  if (/令牌已过期|invalid.*api.?key|Unauthorized|authentication/i.test(msg)) return `${st}key 无效或已过期`;
+  if (/ModelNotOpen|not activated/i.test(body || '')) return `${st}模型没在控制台开通`;
+  return (st + (msg || '调用失败')).slice(0, 110);
+}
 
 function httpError(p, status, body) {
   const err = new Error(`${p.label} ${status}: ${String(body || '').slice(0, 200)}`);
@@ -263,6 +287,13 @@ function httpError(p, status, body) {
 }
 
 // —— OpenAI 兼容协议 ——
+// 通义/硅基流动上的 Qwen3 默认带"思考"，一句话也要 10 秒；这类模型关掉思考快 10 倍
+function wantsNoThinking(p) {
+  if (p.protocol !== 'openai') return false;
+  if (!/^(siliconflow|dashscope|custom)$/.test(p.name)) return false;
+  return /qwen3|qwen-3|qwq/i.test(String(p.model || ''));
+}
+
 async function callOpenAI(p, messages, opts, useJson) {
   const body = {
     model: p.model,
@@ -271,6 +302,7 @@ async function callOpenAI(p, messages, opts, useJson) {
     max_tokens: opts.maxTokens ?? 4096,
     stream: false
   };
+  if (wantsNoThinking(p)) body.enable_thinking = false;
   if (useJson) body.response_format = { type: 'json_object' };
 
   const controller = new AbortController();
@@ -389,6 +421,7 @@ export async function chat(messages, opts = {}) {
         }
       }
       downUntil.delete(p.name);
+      downReason.delete(p.name);
       lastUsed = { provider: p.name, model: out.model, at: new Date().toISOString() };
       recordUsage(p.name, out.model, out.usage);
       return { ...out, provider: p.name };
@@ -396,7 +429,10 @@ export async function chat(messages, opts = {}) {
       const st = e.status;
       if (st === 401 || st === 402 || st === 403 || st === 404) cool(p.name, COOL_LONG);
       else if (st === 429 || (st >= 500 && st < 600) || e.name === 'AbortError' || /fetch failed|ENOTFOUND|ECONN/i.test(e.message || '')) cool(p.name, COOL_SHORT);
-      errors.push(`${p.label}(${st || '网络'})`);
+      const why = shortError(e);
+      downReason.set(p.name, why);
+      console.log(`[llm] ${p.name} 失败：${why}`);
+      errors.push(`${p.label}(${why})`);
     }
   }
   throw new Error('所有模型都调用失败：' + errors.join(' / ') + '。检查 .env 里的 key 与余额，或调 WF_LLM_ORDER 顺序。');
