@@ -59,8 +59,7 @@ export function normalize(job) {
 }
 
 // 经验门槛分档：够得着（不限/1年内）、1-3年、3年以上
-export function expBucket(exp) {
-  const s = String(exp || '');
+export function expBucket(exp) {  const s = String(exp || '');
   if (/不限|应届|无经验|在校/.test(s)) return 'easy';
 
   // 区间取下限：1-3年 是「一年起」，不是「三年」
@@ -77,4 +76,46 @@ export function expBucket(exp) {
   if (n <= 1) return 'easy';
   if (n < 3) return 'mid';
   return 'hard';
+}
+
+// —— 跨平台去重 ——
+// 同一家公司在四个平台挂同一个岗位很常见，用「公司+标题+城市」归一后比对
+const COMPANY_NOISE = /(有限责任公司|股份有限公司|有限公司|集团|控股|科技|网络|信息|技术|软件|服务|咨询|实业|管理|人力资源|劳务|分公司|公司)/g;
+
+export function companyKey(name) {
+  return String(name || '')
+    .replace(/[（(].*?[)）]/g, '')
+    .replace(/[\s·•.,，、]/g, '')
+    .replace(COMPANY_NOISE, '')
+    .toLowerCase();
+}
+
+export function titleKey(title) {
+  const raw = String(title || '');
+  // 括号里像岗位编号的（MJ000205 / J12128 / 2024-01）要保留，否则不同岗位会被误判成同一个
+  const ids = (raw.match(/[（(【\[][^)）】\]]*[A-Za-z]{1,4}\d{3,}[^)）】\]]*[)）】\]]/g) || [])
+    .join('')
+    .replace(/[^\w]/g, '')
+    .toLowerCase();
+  const base = raw
+    .replace(/[（(【\[].*?[)）】\]]/g, '')
+    .replace(/(急招|急聘|招聘|双休|五险一金|包吃住|高薪|诚聘)/g, '')
+    .replace(/[\s·•\-—_/]/g, '')
+    .toLowerCase();
+  return base + (ids ? '#' + ids : '');
+}
+
+export function dedupKey(job) {
+  const c = companyKey(job.company);
+  const t = titleKey(job.title);
+  if (!c || !t) return '';
+  return c + '|' + t + '|' + String(job.city || '').trim();
+}
+
+// 距离今天多少天（用来做"近 3 天新增""21 天没更新"这类判断）
+export function daysAgo(iso) {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return null;
+  return Math.floor((Date.now() - t) / 86400000);
 }

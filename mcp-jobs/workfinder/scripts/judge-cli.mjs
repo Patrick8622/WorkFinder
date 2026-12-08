@@ -6,6 +6,7 @@ import { load } from '../lib/store.mjs';
 import { prescreenAll } from '../lib/prescreen.mjs';
 import { buildMessages, parseJudgement } from '../lib/prompt.mjs';
 import { chat, llmConfig, preferredProvider, providerList } from '../lib/llm.mjs';
+import { attachDetails } from '../lib/judge.mjs';
 import { loadProfile } from '../lib/profile.mjs';
 
 const args = process.argv.slice(2);
@@ -48,7 +49,9 @@ for (let i = 0; i < queue.length; i += BATCH) {
   const batch = queue.slice(i, i + BATCH);
   process.stdout.write(`批次 ${Math.floor(i / BATCH) + 1}（${batch.length} 条）… `);
   try {
-    const res = await chat(buildMessages(profile, batch), { maxTokens: 3000 });
+    const withDetail = await attachDetails(batch, { fetchDetail: !args.includes('--no-detail'), detailDelay: 400 });
+    const withText = withDetail.filter(j => j.detailText).length;
+    const res = await chat(buildMessages(profile, withDetail), { maxTokens: 3000 });
     const arr = parseJudgement(res.content);
     for (const item of arr) {
       if (!item.url) continue;
@@ -70,7 +73,7 @@ for (let i = 0; i < queue.length; i += BATCH) {
       });
       done++;
     }
-    console.log(`成功 ${arr.length} 条，用量 ${res.usage.total_tokens ?? '?'} tokens`);
+    console.log(`成功 ${arr.length} 条（正文 ${withText}/${batch.length}），用量 ${res.usage.total_tokens ?? '?'} tokens`);
   } catch (e) {
     console.log('失败：' + e.message);
     if (/DEEPSEEK_API_KEY/.test(e.message)) {

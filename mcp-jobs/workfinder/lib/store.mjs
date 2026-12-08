@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './mcp.mjs';
+import { dedupKey } from './normalize.mjs';
 
 const DB_PATH = path.join(DATA_DIR, 'jobs.json');
 const TMP_PATH = DB_PATH + '.tmp';
@@ -42,10 +43,17 @@ export function matchKey(url) {
   return String(url || '').split('#')[0].trim();
 }
 
-// 合并一批岗位，返回 { added, updated }
+// 合并一批岗位，返回 { added, updated, dup }
+// 同一岗位在别的平台已存在时，新记录打上 mergedInto，看板默认不重复展示，但保留链接
 export function upsertJobs(db, incoming) {
   const index = new Map(db.jobs.map(j => [matchKey(j.url), j]));
-  let added = 0, updated = 0;
+  const dedup = new Map();
+  for (const j of db.jobs) {
+    if (j.mergedInto) continue;
+    const k = dedupKey(j);
+    if (k && !dedup.has(k)) dedup.set(k, j);
+  }
+  let added = 0, updated = 0, dup = 0;
   const now = new Date().toISOString();
 
   for (const job of incoming) {
@@ -60,14 +68,42 @@ export function upsertJobs(db, incoming) {
       }
       exist.lastSeen = now;
       updated++;
-    } else {
-      const rec = { ...job, firstSeen: now, lastSeen: now };
+      continue;
+    }
+
+    const dk = dedupKey(job);
+    const twin = dk ? dedup.get(dk) : null;
+    if (twin) {
+      const rec = { ...job, firstSeen: now, lastSeen: now, mergedInto: twin.url };
       db.jobs.push(rec);
       index.set(key, rec);
-      added++;
+      dup++;
+      continue;
     }
+
+    const rec = { ...job, firstSeen: now, lastSeen: now };
+    db.jobs.push(rec);
+    index.set(key, rec);
+    if (dk) dedup.set(dk, rec);
+    added++;
   }
-  return { added, updated };
+  return { added, updated, dup };
+}
+
+// 给存量数据补去重标记（第一次启用时跑一遍）
+export function mergeDuplicateJobs(db) {
+  const seen = new Map();
+  let marked = 0;
+  for (const j of db.jobs) {
+    if (j.mergedInto) continue;
+    const k = dedupKey(j);
+    if (!k) continue;
+    const first = seen.get(k);
+    if (!first) { seen.set(k, j); continue; }
+    j.mergedInto = first.url;
+    marked++;
+  }
+  return { marked, groups: seen.size };
 }
 
 export function searchJobs(db, filter = {}) {

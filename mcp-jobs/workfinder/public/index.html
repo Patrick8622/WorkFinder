@@ -98,6 +98,15 @@
   .dhead strong{font-size:14px}
   .dhead .pill{margin-left:auto}
   .dclose{border:0;background:#f4f6f9;border-radius:7px;width:26px;height:26px;font-size:15px;cursor:pointer;color:var(--muted)}
+  .jdbar{display:flex;gap:8px;flex-wrap:wrap}
+  .jdtext{white-space:pre-wrap;font-size:12.5px;line-height:1.75;color:#3a4048;background:#fafbfd;
+    border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-height:none}
+  .jdtext.empty{color:var(--muted);background:#f7f8fa}
+  .badge.stale{background:#f4f6f9;color:#7b8494}
+  .badge.jd{background:#eef7ee;color:#2f7d32}
+  .t4{margin-top:6px;font-size:11.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+  .t4 a{color:var(--accent);text-decoration:none}
+  .card.clickable{cursor:pointer}
   .dbody{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
   /* ===== AI 助手（重设计） ===== */
   #drawer{width:460px}
@@ -274,6 +283,16 @@
     </div>
 
     <div class="panel">
+      <h4>时效</h4>
+      <div class="chips" id="f-fresh">
+        <button class="chip" data-k="fresh" data-v="3">近 3 天新增</button>
+        <button class="chip" data-k="fresh" data-v="7">近 7 天新增</button>
+        <button class="chip" data-k="stale" data-v="1">21 天没更新</button>
+        <button class="chip" data-k="dups" data-v="1">含重复岗位</button>
+      </div>
+    </div>
+
+    <div class="panel">
       <h4>起薪</h4>
       <div class="chips" id="f-pay">
         <button class="chip" data-k="pay" data-v="8000">8K+</button>
@@ -309,6 +328,23 @@
   <div class="dbody">
     <div class="appsum" id="appSum"></div>
     <div class="applist" id="appList"></div>
+  </div>
+</div>
+
+<div class="drawer" id="jobDrawer">
+  <div class="dhead">
+    <strong id="jdTitle">岗位详情</strong>
+    <span class="pill" id="jdMeta"></span>
+    <button class="dclose" id="jdClose">×</button>
+  </div>
+  <div class="dbody">
+    <div id="jdTop"></div>
+    <div class="jdbar">
+      <button class="chip" id="jdFetch">抓取正文</button>
+      <a class="chip" id="jdOpen" href="#" target="_blank" rel="noopener">去原站</a>
+      <button class="chip" id="jdLedger">记入台账</button>
+    </div>
+    <div class="jdtext" id="jdText">还没选岗位。</div>
   </div>
 </div>
 
@@ -372,13 +408,14 @@
 
 <script>
 var DATA = [];
-var F = { city: [], src: [], exp: [], verdict: [], pay: 0, q: '', sort: 'ai' };
+var F = { city: [], src: [], exp: [], verdict: [], pay: 0, q: '', sort: 'ai', fresh: '', stale: false, dups: false };
 
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
 
 function load(){
-  fetch('/api/jobs').then(function(r){ return r.json(); }).then(function(d){
+  var qs = F.dups ? '?dups=1' : '';
+  fetch('/api/jobs' + qs).then(function(r){ return r.json(); }).then(function(d){
     DATA = d.jobs || [];
     $('pill').textContent = '库内 ' + d.total + ' 条 · 已判 ' + ((d.analysis && d.analysis.count) || 0) + ' 条 · 更新 ' + shortTime(d.updatedAt);
     buildChips();
@@ -414,7 +451,11 @@ function syncChips(){
   var chips = document.querySelectorAll('.chip[data-k]');
   for (var i=0;i<chips.length;i++){
     var c = chips[i], k = c.getAttribute('data-k'), v = c.getAttribute('data-v');
-    var on = (k === 'pay') ? (F.pay === Number(v)) : (F[k] && F[k].indexOf(v) >= 0);
+    var on;
+    if (k === 'pay') on = (F.pay === Number(v));
+    else if (k === 'fresh') on = (String(F.fresh) === String(v));
+    else if (k === 'stale' || k === 'dups') on = !!F[k];
+    else on = (F[k] && F[k].indexOf(v) >= 0);
     c.classList.toggle('on', !!on);
   }
 }
@@ -426,6 +467,8 @@ function current(){
     if (F.exp.length && F.exp.indexOf(j.expBucket) < 0) return false;
     if (F.verdict.length && F.verdict.indexOf(j.verdict || '未判') < 0) return false;
     if (F.pay && (j.salaryMin||0) < F.pay) return false;
+    if (F.fresh && (j.ageDays == null || j.ageDays > Number(F.fresh))) return false;
+    if (F.stale && !j.stale) return false;
     if (F.q){
       var hay = (j.title + ' ' + j.company + ' ' + j.address + ' ' + (j.tags||[]).join(' ')).toLowerCase();
       if (hay.indexOf(F.q.toLowerCase()) < 0) return false;
@@ -467,12 +510,20 @@ function render(){
     if (j.size) chips += '<span class="tag">' + esc(j.size) + '</span>';
     (j.tags||[]).slice(0,5).forEach(function(t){ chips += '<span class="tag">' + esc(t) + '</span>'; });
     chips += '<span class="tag src">' + esc(j.source) + '</span>';
-    return '<article class="card">' +
+    var age = (j.ageDays == null) ? '' : (j.ageDays <= 0 ? '今天入库' : j.ageDays + ' 天前入库');
+    var alt = (j.alts && j.alts.length)
+      ? '<span>其他 ' + j.alts.length + ' 个平台也有：' +
+        j.alts.slice(0, 2).map(function(a){ return '<a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.source) + '</a>'; }).join('、') + '</span>'
+      : '';
+    return '<article class="card clickable" data-job="' + esc(j.url) + '">' +
       '<div>' +
         '<div class="t1"><h3>' + esc(j.title) + '</h3><span class="pay">' + esc(j.salary||'面议') + '</span>' + badge(j) +
+          (j.hasDetail ? '<span class="badge jd">已抓正文</span>' : '') +
+          (j.stale ? '<span class="badge stale">' + (j.staleDays || 0) + ' 天没更新</span>' : '') +
           (j.appStatus ? '<span class="badge app">' + esc(j.appStatus) + '</span>' : '') + '</div>' +
         '<div class="t2"><span>' + esc(j.company||'招聘方匿名') + ' · ' + esc(j.address || j.city) + '</span></div>' +
         '<div class="t3">' + expTag(j.expBucket) + chips + '</div>' +
+        '<div class="t4"><span>' + esc(age) + '</span>' + (j.hasDetail ? '<span>正文 ' + j.detailLen + ' 字</span>' : '<span style="color:#a35b00">未抓正文</span>') + alt + '</div>' +
         (j.verdict ? '<div class="ai">' +
           (j.reasons && j.reasons.length ? '<div>' + j.reasons.map(function(r){ return '· ' + esc(r); }).join('<br>') + '</div>' : '') +
           (j.gaps && j.gaps.length ? '<div>缺口：' + j.gaps.map(esc).join('；') + '</div>' : '') +
@@ -491,17 +542,25 @@ function render(){
 
 document.addEventListener('click', function(e){
   var b = e.target.closest ? e.target.closest('.chip[data-k]') : null;
-  if (!b) return;
-  var k = b.getAttribute('data-k'), v = b.getAttribute('data-v');
-  if (k === 'pay'){ var n = Number(v); F.pay = (F.pay === n ? 0 : n); }
-  else { var i = F[k].indexOf(v); if (i >= 0) F[k].splice(i,1); else F[k].push(v); }
-  syncChips(); render();
+  if (b) {
+    var k = b.getAttribute('data-k'), v = b.getAttribute('data-v');
+    if (k === 'pay'){ var n = Number(v); F.pay = (F.pay === n ? 0 : n); }
+    else if (k === 'fresh'){ F.fresh = (String(F.fresh) === String(v) ? '' : v); }
+    else if (k === 'stale'){ F.stale = !F.stale; }
+    else if (k === 'dups'){ F.dups = !F.dups; syncChips(); load(); return; }
+    else { var i = F[k].indexOf(v); if (i >= 0) F[k].splice(i,1); else F[k].push(v); }
+    syncChips(); render();
+    return;
+  }
+  var card = e.target.closest ? e.target.closest('.card[data-job]') : null;
+  if (card && !e.target.closest('button, a')) openJob(card.getAttribute('data-job'));
 });
 
 $('q').addEventListener('input', function(){ F.q = this.value.trim(); render(); });
 $('sort').addEventListener('change', function(){ F.sort = this.value; render(); });
 $('reset').onclick = function(){
-  F = { city: [], src: [], exp: [], verdict: [], pay: 0, q: '', sort: F.sort };
+  var wasDup = F.dups;
+  F = { city: [], src: [], exp: [], verdict: [], pay: 0, q: '', sort: F.sort, fresh: '', stale: false, dups: wasDup };
   $('q').value = ''; syncChips(); render();
 };
 
@@ -557,6 +616,74 @@ es.onmessage = function(ev){
   }
 };
 es.onerror = function(){ /* 浏览器会自动重连 */ };
+
+// ===== 岗位详情抽屉（看 JD 正文）=====
+var JD = { url: '' };
+
+function openJob(url){
+  var j = DATA.filter(function(x){ return x.url === url; })[0];
+  if (!j) return;
+  JD.url = url;
+  $('jdTitle').textContent = j.title || '岗位详情';
+  $('jdMeta').textContent = j.verdict ? (j.verdict + (j.verdictScore != null ? ' ' + j.verdictScore : '')) : '未判';
+  $('jdTop').innerHTML =
+    '<div class="t2">' + esc(j.company || '招聘方匿名') + ' · ' + esc(j.address || j.city) + ' · ' + esc(j.salary || '面议') + ' · ' + esc(j.source) + '</div>' +
+    '<div class="t4"><span>' + (j.ageDays == null ? '' : '入库 ' + j.ageDays + ' 天') + '</span>' +
+      (j.alts && j.alts.length ? '<span>其他平台：' + j.alts.map(function(a){ return '<a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.source) + '</a>'; }).join('、') + '</span>' : '') +
+    '</div>';
+  $('jdOpen').href = j.url || '#';
+  $('jdLedger').textContent = j.appStatus ? ('已在台账：' + j.appStatus) : '记入台账';
+  $('jdFetch').disabled = false;
+  $('jdFetch').textContent = '抓取正文';
+  $('jdText').className = 'jdtext empty';
+  $('jdText').textContent = '正在读正文…';
+  $('jobDrawer').classList.add('open');
+
+  fetch('/api/detail?url=' + encodeURIComponent(url)).then(function(r){ return r.json(); }).then(function(d){
+    if (JD.url !== url) return;
+    if (d.text){
+      $('jdText').className = 'jdtext';
+      $('jdText').textContent = d.text;
+      $('jdFetch').textContent = '重新抓取';
+    } else {
+      $('jdText').textContent = '这条还没抓正文（状态：' + (d.status || '未抓') + '）。点上面「抓取正文」，会用本地 Chrome 打开原页面，约 2-6 秒。';
+    }
+  }).catch(function(){ $('jdText').textContent = '读正文失败，稍后再试。'; });
+}
+
+$('jdClose').onclick = function(){ $('jobDrawer').classList.remove('open'); };
+
+$('jdFetch').onclick = function(){
+  if (!JD.url) return;
+  var url = JD.url, btn = this;
+  btn.disabled = true; btn.textContent = '抓取中…';
+  $('jdText').className = 'jdtext empty';
+  $('jdText').textContent = '正在打开原页面取正文…';
+  fetch('/api/detail', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ url: url, force: true })
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if (JD.url !== url) return;
+    btn.disabled = false; btn.textContent = '重新抓取';
+    if (d.text){
+      $('jdText').className = 'jdtext';
+      $('jdText').textContent = d.text;
+      var row = DATA.filter(function(x){ return x.url === url; })[0];
+      if (row){ row.hasDetail = true; row.detailLen = d.len; render(); }
+    } else {
+      $('jdText').textContent = '没取到正文：' + (d.error || d.status || '平台可能要求验证');
+      btn.textContent = '再试一次';
+    }
+  }).catch(function(e){
+    btn.disabled = false; btn.textContent = '再试一次';
+    $('jdText').textContent = '抓取失败：' + e.message;
+  });
+};
+
+$('jdLedger').onclick = function(){
+  var j = DATA.filter(function(x){ return x.url === JD.url; })[0];
+  if (j) postApp(j);
+};
 
 // ===== 投递台账 =====
 var STATUSES = ['已投', '面试中', '已通过', '已拒', '放弃'];

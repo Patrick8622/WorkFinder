@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { load, stats } from './lib/store.mjs';
-import { normalize, expBucket } from './lib/normalize.mjs';
+import { normalize, expBucket, daysAgo } from './lib/normalize.mjs';
+import { detailOf, ensureDetail, detailStats, closeDetailBrowser } from './lib/detail-cache.mjs';
 import { runScan } from './lib/scan.mjs';
 import { dbPath } from './lib/store.mjs';
 import { prescreenAll } from './lib/prescreen.mjs';
@@ -107,10 +108,23 @@ function listJobs(url) {
   const verdicts = (p.get('verdicts') || '').split(',').filter(Boolean);
   const q = (p.get('q') || '').trim().toLowerCase();
   const minPay = Number(p.get('minPay') || 0);
+  const showDups = p.get('dups') === '1';
 
-  const jobs = db.jobs.map(normalize).map(j => {
+  // 跨平台重复：mergedInto 指向保留的那条，这里反过来聚合成"其他平台也有"
+  const dupMap = new Map();
+  for (const j of db.jobs) {
+    if (!j.mergedInto) continue;
+    if (!dupMap.has(j.mergedInto)) dupMap.set(j.mergedInto, []);
+    dupMap.get(j.mergedInto).push({ url: j.url, source: j.source, title: j.title });
+  }
+
+  const jobs = db.jobs
+    .filter(j => showDups || !j.mergedInto)
+    .map(normalize).map(j => {
     const g = judged.get(j.url);
     const app = apps.get(j.url);
+    const d = detailOf(j.url);
+    const staleDays = daysAgo(j.lastSeen);
     return {
       ...j,
       expBucket: expBucket(j.exp),
@@ -121,7 +135,14 @@ function listJobs(url) {
       note: g?.note || '',
       appId: app?.id || '',
       appStatus: app?.status || '',
-      appNote: app?.note || ''
+      appNote: app?.note || '',
+      hasDetail: Boolean(d && d.text),
+      detailStatus: d?.status || '',
+      detailLen: d?.text ? d.text.length : 0,
+      ageDays: daysAgo(j.firstSeen),
+      staleDays,
+      stale: staleDays != null && staleDays >= 21,
+      alts: dupMap.get(j.url) || []
     };
   }).filter(j => {
     if (cities.length && !cities.includes(j.city)) return false;
@@ -145,6 +166,45 @@ const server = http.createServer(async (req, res) => {
   try {
     if (pathname === '/api/jobs' && req.method === 'GET') {
       return sendJson(res, 200, listJobs(url));
+    }
+
+    // 岗位正文：先查缓存，POST 才去抓
+    if (pathname === '/api/detail' && req.method === 'GET') {
+      const u = url.searchParams.get('url') || '';
+      const rec = detailOf(u);
+      return sendJson(res, 200, {
+        ok: true,
+        url: u,
+        hasText: Boolean(rec && rec.text),
+        status: rec?.status || '',
+        len: rec?.text ? rec.text.length : 0,
+        text: rec?.text || ''
+      });
+    }
+
+    if (pathname === '/api/detail' && req.method === 'POST') {
+      const body = await readBody(req);
+      const u = String(body.url || '').trim();
+      if (!u) return sendJson(res, 400, { ok: false, error: '缺少 url' });
+      const db = load();
+      const job = db.jobs.find(j => j.url === u) || { url: u };
+      try {
+        const rec = await ensureDetail(job, { force: Boolean(body.force) });
+        return sendJson(res, 200, {
+          ok: Boolean(rec && rec.text),
+          url: u,
+          status: rec?.status || '',
+          len: rec?.text ? rec.text.length : 0,
+          text: rec?.text || '',
+          error: rec?.text ? undefined : '这次没取到正文（可能要滑块验证/登录，或平台改版）'
+        });
+      } catch (e) {
+        return sendJson(res, 200, { ok: false, url: u, error: e.message });
+      }
+    }
+
+    if (pathname === '/api/detail-stats' && req.method === 'GET') {
+      return sendJson(res, 200, { ok: true, ...detailStats() });
     }
 
     if (pathname === '/api/stats' && req.method === 'GET') {
